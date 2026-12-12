@@ -21,6 +21,7 @@ const DEFAULTS = {
   sourceLanguage: 'auto',
   targetLanguage: 'zh-CN',
   temperature: 0.3,
+  pageConcurrency: 3,
   selectionEnabled: false,   // 网页划词
   autoTranslate: false,      // 动态内容自动翻译
   renderMode: 'replace',     // replace | bilingual
@@ -77,7 +78,7 @@ function loadShared() {
 
 /* ---------------- 桌面端转发 ---------------- */
 
-async function desktopRequest(path, payload) {
+async function desktopRequest(path, payload, signal) {
   const settings = await getSettings();
   const { desktopToken } = await chrome.storage.local.get('desktopToken');
   if (!desktopToken || !settings.desktopClientId) {
@@ -85,7 +86,10 @@ async function desktopRequest(path, payload) {
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 180000);
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  const timer = setTimeout(abort, 180000);
 
   try {
     const response = await fetch(`http://127.0.0.1:${settings.desktopPort}${path}`, {
@@ -115,6 +119,7 @@ async function desktopRequest(path, payload) {
     if (err && err.name === 'AbortError') throw new Error('桌面端响应超时');
     throw err;
   } finally {
+    signal?.removeEventListener('abort', abort);
     clearTimeout(timer);
   }
 }
@@ -201,7 +206,13 @@ async function translateOne({ text, source, target, signal }) {
   return self.AitApi.normalizeTranslation(self.AitApi.stripCodeFences(output));
 }
 
-async function translateBatch({ texts, source, target }) {
+const activeBatches = new Map();
+const translations = new Map();
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local') translations.clear();
+});
+
+async function translateBatch({ texts, source, target }, signal) {
   const settings = await getSettings();
   const list = Array.isArray(texts) ? texts.map(item => String(item == null ? '' : item)) : [];
   const results = new Array(list.length).fill('');
@@ -213,14 +224,19 @@ async function translateBatch({ texts, source, target }) {
       texts: list,
       sourceLanguage: source || settings.sourceLanguage,
       targetLanguage: target || settings.targetLanguage
-    });
+    }, signal);
     return { results: data.results || results, failed: 0 };
   }
 
   const { prompts, languages } = await loadShared();
+  const prefix = JSON.stringify([settings.apiBaseUrl, settings.textModel, settings.temperature,
+    source || settings.sourceLanguage, target || settings.targetLanguage]);
+  const keys = list.map(text => prefix + text.trim());
   const pending = [];
   for (let i = 0; i < list.length; i++) {
-    if (list[i].trim()) pending.push(i);
+    const cached = translations.get(keys[i]);
+    if (cached && cached.expires > Date.now()) results[i] = cached.value;
+    else if (list[i].trim()) pending.push(i);
   }
 
   let failed = 0;
@@ -239,7 +255,7 @@ async function translateBatch({ texts, source, target }) {
       });
 
       let raw = '';
-      for await (const delta of self.AitApi.streamChat(providerOptions(settings, messages))) raw += delta;
+      for await (const delta of self.AitApi.streamChat({ ...providerOptions(settings, messages), signal })) raw += delta;
 
       const parsed = JSON.parse(self.AitApi.stripCodeFences(raw));
       if (!Array.isArray(parsed)) throw new Error('返回结构不是数组');
@@ -247,21 +263,20 @@ async function translateBatch({ texts, source, target }) {
       for (const item of parsed) {
         if (!item) continue;
         const id = Number(item.id);
-        if (Number.isFinite(id) && typeof item.text === 'string' && item.text) {
+        if (chunk.includes(id) && typeof item.text === 'string' && item.text) {
           results[id] = self.AitApi.normalizeTranslation(item.text);
         }
       }
     } catch (err) {
-      // 不在这里逐条串行重试（旧实现会因此挂死几十分钟），交给用户重试
-      failed += chunk.length;
-      console.warn('[ait] 批量分块失败:', err.message);
+      if (!(err instanceof SyntaxError) && err.message !== '返回结构不是数组') throw err;
+    }
+    for (const i of chunk) {
+      if (!results[i]) { failed++; continue; }
+      if (signal.aborted || keys[i].length + results[i].length > 8000) continue;
+      if (translations.size >= 1000) translations.delete(translations.keys().next().value);
+      translations.set(keys[i], { value: results[i], expires: Date.now() + 600000 });
     }
   }
-
-  for (let i = 0; i < list.length; i++) {
-    if (!results[i]) results[i] = list[i];
-  }
-
   return { results, failed };
 }
 
@@ -404,7 +419,11 @@ async function applySelectionRegistration(enabled) {
 /* ---------------- 消息 ---------------- */
 
 const MESSAGE_HANDLERS = {
-  'ait:settings:get': async () => ({ ok: true, settings: await getSettings() }),
+  'ait:settings:get': async (_, sender) => {
+    const settings = await getSettings();
+    if (sender.tab && !sender.url?.startsWith(chrome.runtime.getURL(''))) delete settings.apiKey;
+    return { ok: true, settings };
+  },
 
   'ait:settings:set': async message => ({ ok: true, settings: await setSettings(message.patch) }),
 
@@ -414,13 +433,28 @@ const MESSAGE_HANDLERS = {
     return { ok: true, ...result };
   },
 
-  'ait:translate:batch': async message => {
-    const result = await translateBatch({
-      texts: message.texts,
-      source: message.source,
-      target: message.target
-    });
-    return { ok: true, ...result };
+  'ait:batch:cancel': async (message, sender) => {
+    const key = sender.tab?.id + '/' + message.job;
+    for (const controller of activeBatches.get(key) || []) controller.abort();
+    return { ok: true };
+  },
+
+  'ait:translate:batch': async (message, sender) => {
+    const key = sender.tab?.id + '/' + message.job;
+    const controllers = activeBatches.get(key) || new Set();
+    activeBatches.set(key, controllers);
+    const controller = new AbortController();
+    controllers.add(controller);
+    const timer = setTimeout(() => controller.abort(), 120000);
+    try {
+      return { ok: true, ...await translateBatch(message, controller.signal) };
+    } catch (err) {
+      return { ok: false, status: err.status, retryMs: err.retryMs, error: controller.signal.aborted ? '请求超时或已取消' : err.message };
+    } finally {
+      clearTimeout(timer);
+      controllers.delete(controller);
+      if (!controllers.size) activeBatches.delete(key);
+    }
   },
 
   'ait:translate:image': async message => {

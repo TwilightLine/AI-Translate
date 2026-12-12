@@ -16,3 +16,4 @@ require('./unit/translator.test.js');
 require('./unit/normalize.test.js');
 require('./unit/bubble-position.test.js');
 require('./integration/server.test.js');
+require('./unit/page.test.js');

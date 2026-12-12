@@ -22,7 +22,7 @@
 
   const SKIP_SELECTOR = '[aria-hidden="true"], .ait-tr, [data-ait-ignore]';
 
-  let settings = null;
+
 
   /* ---------------- 基础工具 ---------------- */
 
@@ -34,10 +34,9 @@
   }
 
   async function getSettings() {
-    if (settings) return settings;
     const response = await sendMessage({ type: 'ait:settings:get' });
-    settings = response && response.ok ? response.settings : {};
-    return settings;
+    if (!response?.ok) throw new Error(response?.error || '无法读取翻译设置');
+    return response.settings;
   }
 
   function isVisible(element) {
@@ -395,21 +394,17 @@
     observer: null,
     autoTimer: null,
 
+    eligible(node) {
+      const parent = node.parentElement;
+      return parent && !SKIP_TAGS.has(parent.tagName) && !parent.isContentEditable &&
+        !parent.closest(SKIP_SELECTOR) && !this.records.has(node) &&
+        node.nodeValue?.trim().length >= 2 && hasLetters(node.nodeValue) && isVisible(parent);
+    },
+
     collect(root) {
       const nodes = [];
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-        acceptNode: node => {
-          const parent = node.parentElement;
-          if (!parent) return NodeFilter.FILTER_REJECT;
-          if (SKIP_TAGS.has(parent.tagName)) return NodeFilter.FILTER_REJECT;
-          if (parent.closest(SKIP_SELECTOR)) return NodeFilter.FILTER_REJECT;
-          if (this.records.has(node)) return NodeFilter.FILTER_REJECT;
-          const text = node.nodeValue;
-          if (!text || text.trim().length < 2) return NodeFilter.FILTER_REJECT;
-          if (!hasLetters(text)) return NodeFilter.FILTER_REJECT;
-          if (!isVisible(parent)) return NodeFilter.FILTER_REJECT;
-          return NodeFilter.FILTER_ACCEPT;
-        }
+        acceptNode: node => this.eligible(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
       });
 
       let current;
@@ -419,8 +414,7 @@
 
     async translatePage() {
       if (this.running) {
-        this.cancelled = true;
-        bubble.toast('已停止翻译');
+        this.stop();
         return;
       }
 
@@ -433,59 +427,117 @@
     },
 
     async translateNodes(nodes) {
-      if (!nodes.length) return;
+      if (!nodes.length || this.running) return;
       this.running = true;
       this.cancelled = false;
-
-      const cfg = await getSettings();
-      const total = nodes.length;
-      const CHUNK = 20;
-      let done = 0;
-      let failed = 0;
-
-      bubble.toast(`开始翻译 ${total} 段，按 Esc 或再点一次可停止`);
-
-      for (let start = 0; start < nodes.length; start += CHUNK) {
-        if (this.cancelled) break;
-        const slice = nodes.slice(start, start + CHUNK);
-        const payload = slice.map(node => node.nodeValue.trim());
-
-        const response = await sendMessage({
-          type: 'ait:translate:batch',
-          texts: payload,
-          source: cfg.sourceLanguage,
-          target: cfg.targetLanguage
-        });
-
-        if (!response || !response.ok) {
-          bubble.toast(`翻译失败：${(response && response.error) || '未知错误'}`, true);
-          this.running = false;
-          return;
+      const job = this.job = crypto.getRandomValues(new Uint32Array(4)).join('-');
+      const active = () => this.job === job && !this.cancelled;
+      try {
+        const cfg = await getSettings();
+        if (!active()) return;
+        const unique = new Map();
+        for (const node of nodes) {
+          const text = node.nodeValue.trim();
+          if (!text) continue;
+          if (!unique.has(text)) unique.set(text, { text, nodes: [] });
+          unique.get(text).nodes.push(node);
         }
-
-        failed += Number(response.failed) || 0;
-        slice.forEach((node, index) => {
-          const translated = response.results ? response.results[index] : '';
-          if (!translated || translated === payload[index]) return;
-          this.apply(node, translated, cfg.renderMode);
-        });
-
-        done += slice.length;
-        bubble.toast(`正在翻译 ${done}/${total}`);
+        const queue = new Set(unique.values());
+        let ordered = [];
+        let offset = 0;
+        let scroll = NaN;
+        const retry = [];
+        let limit = Math.max(1, Math.min(5, Math.floor(Number(cfg.pageConcurrency) || 3)));
+        let first = true;
+        let failed = 0;
+        let pauseUntil = 0;
+        const take = () => {
+          if (retry.length) return retry.shift();
+          // 同一滚动位置只扫描一次，避免长文每批重复读取布局。
+          if (scroll !== window.scrollY) {
+            scroll = window.scrollY;
+            const visible = [];
+            const rest = [];
+            for (const item of queue) {
+              const onScreen = item.nodes.some(node => {
+                const rect = node.parentElement?.getBoundingClientRect();
+                return rect && rect.bottom > 0 && rect.top < window.innerHeight;
+              });
+              (onScreen ? visible : rest).push(item);
+            }
+            ordered = visible.concat(rest);
+            offset = 0;
+          }
+          const max = first ? 6 : 20;
+          const budget = first ? 800 : 3000;
+          first = false;
+          let size = 0;
+          const batch = [];
+          while (offset < ordered.length && batch.length < max) {
+            const item = ordered[offset];
+            if (batch.length && size + item.text.length > budget) break;
+            size += item.text.length;
+            batch.push(item);
+            queue.delete(item);
+            offset++;
+          }
+          return batch;
+        };
+        bubble.toast('正在翻译，按 Esc 停止');
+        const runBatch = async batch => {
+          const response = await sendMessage({
+            type: 'ait:translate:batch', job,
+            texts: batch.map(item => item.text),
+            source: cfg.sourceLanguage, target: cfg.targetLanguage
+          });
+          if (!active()) return;
+          if (response?.status === 429 && !(response.retryMs > 30000)) {
+            limit = 1;
+            pauseUntil = Math.max(pauseUntil, Date.now() + Math.max(2000, response.retryMs || 0));
+            if (!batch.some(item => item.retried)) {
+              for (const item of batch) item.retried = true;
+              retry.push(batch);
+              return;
+            }
+          }
+          if (!response?.ok) throw new Error(response?.error || '接口无响应');
+          batch.forEach(({text, nodes}, i) => {
+            const result = response.results?.[i];
+            if (!result) { failed += nodes.length; return; }
+            for (const node of nodes) {
+              if (node.isConnected && node.nodeValue.trim() === text && result !== text) {
+                this.apply(node, result, cfg.renderMode);
+              }
+            }
+          });
+        };
+        const pending = new Set();
+        let failure;
+        while (!failure && active() && (queue.size || retry.length || pending.size)) {
+          while (!failure && active() && (queue.size || retry.length) && pending.size < limit) {
+            if (pauseUntil > Date.now()) {
+              await new Promise(resolve => setTimeout(resolve, pauseUntil - Date.now()));
+              continue;
+            }
+            const request = runBatch(take()).catch(error => { failure = error; }).finally(() => pending.delete(request));
+            pending.add(request);
+          }
+          if (pending.size) await Promise.race(pending);
+        }
+        if (failure) throw failure;
+        if (active()) bubble.toast(failed ? failed + ' 段未完成，可重试' : '翻译完成', !!failed);
+      } catch (error) {
+        if (active()) {
+          this.stop();
+          bubble.toast('翻译失败：' + error.message, true);
+        }
+      } finally {
+        if (this.job === job) {
+          this.running = false;
+          this.translated = this.records.size > 0;
+          if (this.translated && !this.cancelled) this.watchDynamic();
+        }
       }
-
-      this.running = false;
-      this.translated = this.records.size > 0;
-
-      if (this.cancelled) {
-        bubble.toast(`已停止，完成 ${done}/${total}`);
-      } else if (failed) {
-        bubble.toast(`完成 ${done - failed} 段，${failed} 段失败（可重试）`, true);
-      } else {
-        bubble.toast(`翻译完成，共 ${done} 段`);
-      }
-
-      if (this.translated) this.watchDynamic();
     },
 
     apply(node, translated, mode) {
@@ -508,10 +560,13 @@
         return;
       }
 
-      node.nodeValue = translated;
+      node.nodeValue = node.nodeValue.replace(/\S[\s\S]*\S|\S/, () => translated);
     },
 
     restore() {
+      this.stop();
+      this.observer?.disconnect();
+      this.observer = null;
       for (const [node, record] of this.records) {
         if (record.mode === 'replace' && node.isConnected) node.nodeValue = record.original;
         const span = this.spans.get(node);
@@ -524,34 +579,42 @@
     },
 
     stop() {
+      clearTimeout(this.autoTimer);
       this.cancelled = true;
+      if (this.running) {
+        this.running = false;
+        sendMessage({ type: 'ait:batch:cancel', job: this.job });
+        bubble.toast('已停止翻译');
+      }
     },
 
     watchDynamic() {
       if (this.observer) return;
+      const added = new Set();
       this.observer = new MutationObserver(mutations => {
-        if (!this.translated) return;
+        if (!this.translated || this.cancelled) return;
         if (this.running) return;
 
-        const added = [];
+
         for (const mutation of mutations) {
           for (const node of mutation.addedNodes) {
             if (node.nodeType === Node.TEXT_NODE) {
-              added.push(node);
+              if (this.eligible(node)) added.add(node);
             } else if (node.nodeType === Node.ELEMENT_NODE) {
-              added.push(...this.collect(node));
+              for (const child of this.collect(node)) added.add(child);
             }
           }
         }
-        if (!added.length) return;
+        if (!added.size) return;
 
         clearTimeout(this.autoTimer);
         this.autoTimer = setTimeout(() => {
           getSettings().then(cfg => {
-            if (!cfg.autoTranslate) return;
-            const fresh = added.filter(node => node.isConnected && !this.records.has(node));
+            const fresh = [...added].filter(node => node.isConnected && this.eligible(node));
+            added.clear();
+            if (!cfg.autoTranslate || this.running || this.cancelled || !this.translated) return;
             if (fresh.length) this.translateNodes(fresh);
-          });
+          }).catch(() => {});
         }, 1200);
       });
 
@@ -806,6 +869,10 @@
   });
 
   /* ---------------- 启动 ---------------- */
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && Page.running) Page.stop();
+  });
 
   async function boot() {
     const cfg = await getSettings();

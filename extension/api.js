@@ -113,7 +113,10 @@
       } catch (_) {
         /* 保留原文 */
       }
-      throw toFriendlyError(response.status, detail);
+      const error = toFriendlyError(response.status, detail);
+      const retry = response.headers.get('retry-after');
+      if (retry) error.retryMs = Math.max(0, Number(retry) * 1000 || Date.parse(retry) - Date.now() || 0);
+      throw error;
     }
 
     const contentType = String(response.headers.get('content-type') || '');

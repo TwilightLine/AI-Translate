@@ -1,0 +1,55 @@
+name: Windows checks and release files
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build release files
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ((Get-Content extension/manifest.json -Raw | ConvertFrom-Json).version -ne $version) { throw "Extension version mismatch" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw "Tag mismatch" }
+          npm run build -- --publish never
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item release -ItemType Directory
+          Copy-Item "dist/AI Translate Setup $version.exe" "release/AI-Translate-Setup-$version.exe"
+          Compress-Archive -Path extension/* -DestinationPath "release/AI-Translate-Extension-$version.zip"
+          Compress-Archive -Path dist/win-unpacked -DestinationPath "release/AI-Translate-Portable-$version.zip"
+          Get-ChildItem release -File | Get-FileHash | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content release/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        with:
+          name: windows-release
+          path: release/*
+          if-no-files-found: error
+  draft:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: release
+      - name: Prepare draft for manual review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes

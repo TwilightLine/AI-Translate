@@ -162,6 +162,17 @@
       </div>
 
       <div class="field">
+        <label for="pageConcurrency">整页翻译并发数（每个标签页）</label>
+        <select id="pageConcurrency">
+          <option value="1">1 · 串行</option>
+          <option value="2">2</option>
+          <option value="3">3 · 默认</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+        </select>
+        <div class="hint">经常遇到限流时请降低并发。独立模式在后台内存中短时缓存译文。</div>
+      </div>
+      <div class="field">
         <label for="renderMode">整页翻译显示方式</label>
         <select id="renderMode">
           <option value="bilingual">双语对照（译文跟在原文后）</option>

@@ -49,6 +49,7 @@
 
     if (settings.sourceLanguage) $('sourceLanguage').value = settings.sourceLanguage;
     if (settings.targetLanguage) $('targetLanguage').value = settings.targetLanguage;
+    $('pageConcurrency').value = String(settings.pageConcurrency || 3);
     $('renderMode').value = settings.renderMode || 'replace';
     $('autoTranslate').checked = Boolean(settings.autoTranslate);
     $('selectionEnabled').checked = Boolean(settings.selectionEnabled);
@@ -172,6 +173,7 @@
       {
         sourceLanguage: value('sourceLanguage'),
         targetLanguage: value('targetLanguage'),
+        pageConcurrency: Number(value('pageConcurrency')),
         renderMode: value('renderMode'),
         autoTranslate: checked('autoTranslate')
       },
