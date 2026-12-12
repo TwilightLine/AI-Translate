@@ -194,8 +194,8 @@ class ConfigStore {
       try {
         const parsed = JSON.parse(raw);
 
-        // 1.x 的配置是平铺结构（apiKey / localToken / popupDelayMs 都在顶层），
-        // 2.x 改成 { settings, peers, secrets }。不迁移的话升级后 API Key 会"消失"，
+        // 旧版配置是平铺结构（apiKey / localToken / popupDelayMs 都在顶层），
+        // 当前格式改成 { settings, peers, secrets }。不迁移的话升级后 API Key 会"消失"，
         // 所有开关也会回落到默认值——这正是升级后"什么都没反应"的一部分原因。
         const isLegacy = !parsed.settings && (
           Object.prototype.hasOwnProperty.call(parsed, 'apiKey') ||
@@ -206,7 +206,7 @@ class ConfigStore {
 
         if (isLegacy) {
           this.backupLegacyFile();
-          this.warnings.push('检测到 1.x 配置，已自动迁移到 2.0 格式（旧文件备份为 config.json.v1-backup）');
+          this.warnings.push('检测到早期配置，已自动迁移到当前格式（旧文件备份为 config.json.v1-backup）');
         }
 
         const source = isLegacy ? { settings: parsed, peers: [], secrets: {} } : parsed;

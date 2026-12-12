@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI Translate",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "划词翻译、整页翻译、截图翻译。可独立运行，也可接入 AI Translate 桌面端转发。",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "storage", "contextMenus"],

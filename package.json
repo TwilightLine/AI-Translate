@@ -1,6 +1,6 @@
 {
   "name": "ai-translate",
-  "version": "2.0.0",
+  "version": "1.0.0",
   "description": "AI 翻译：网页划词、整页翻译、截屏 OCR。浏览器插件可脱离桌面端独立运行。",
   "main": "src/main/main.js",
   "scripts": {

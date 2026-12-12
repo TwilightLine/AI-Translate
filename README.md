@@ -138,7 +138,7 @@ extension/
 ### 划词没有反应
 
 1. **先看托盘有没有图标**。没有就是进程没起来，日志第一行会写原因。
-2. 如果弹出「AI Translate 已在运行」，说明有旧进程占着单实例锁（从 1.0 升级时常见）。
+2. 如果弹出「AI Translate 已在运行」，说明有旧进程占着单实例锁。
    任务管理器结束后台所有 `AI Translate` 与 `electron` 进程，再启动。
    旧进程还会占用全局快捷键，导致新版本注册失败。
 3. **设置 → 关于 →「测试取词」**：先在记事本里选中一段文字，再点这个按钮。
@@ -157,7 +157,7 @@ extension/
 
 ### 升级后 API Key 像是丢了
 
-第一次启动会自动迁移 1.x 的平铺配置，原文件备份为 `config.json.v1-backup`。
+第一次启动会自动迁移 早期开发版的平铺配置，原文件备份为 `config.json.v1-backup`。
 若迁移后仍为空，设置页重新填一次即可。
 
 ### 诊断脚本
@@ -171,4 +171,4 @@ npm run selftest    # 端到端取词：会自动开窗选中文字再读取
 
 首次发布前请检查许可证、个人信息及密钥，执行 node tests/run.js 并在目标浏览器、Windows 实机验证。不要提交 dist、node_modules 或个人配置。安装浏览器版时，解压插件 ZIP 并加载包含 manifest.json 的目录。
 
-每次发布同步 package.json、package-lock.json 及 extension/manifest.json 版本，更新 CHANGELOG.md。推送形如 v2.0.0 的对应标签后，Windows 工作流测试并构建，成功后创建 GitHub Release 草稿。核对版本、安装包、免安装包、插件 ZIP 和 SHA256SUMS.txt，补充发行说明后再手动发布。未签名的安装包应在发行说明中注明。手动运行工作流只产生构建文件。
+每次发布同步 package.json、package-lock.json 及 extension/manifest.json 版本，更新 CHANGELOG.md。推送形如 v1.0.0 的对应标签后，Windows 工作流测试并构建，成功后创建 GitHub Release 草稿。核对版本、安装包、免安装包、插件 ZIP 和 SHA256SUMS.txt，补充发行说明后再手动发布。未签名的安装包应在发行说明中注明。手动运行工作流只产生构建文件。

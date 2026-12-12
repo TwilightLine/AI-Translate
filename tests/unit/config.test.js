@@ -129,7 +129,7 @@ test('onChange 在写入后触发一次', () => {
   assert.equal(count, 1, '取消订阅后不再触发');
 });
 
-test('1.x 平铺配置会被迁移：API Key 与开关都不丢', async () => {
+test('早期平铺配置会被迁移：API Key 与开关都不丢', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ait-legacy-'));
   fs.writeFileSync(
     path.join(dir, 'config.json'),
@@ -166,6 +166,6 @@ test('1.x 平铺配置会被迁移：API Key 与开关都不丢', async () => {
   assert.ok(fs.existsSync(path.join(dir, 'config.json.v1-backup')), '旧文件必须备份');
 
   const saved = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
-  assert.ok(saved.settings, '写回的新文件应使用 2.0 结构');
+  assert.ok(saved.settings, '写回的新文件应使用当前配置结构');
   assert.equal(saved.settings.apiBaseUrl, 'https://legacy.example/v1');
 });
