@@ -37,6 +37,7 @@
 
   function render() {
     $('apiBaseUrl').value = settings.apiBaseUrl || '';
+    lastOrigin = originOf(settings.apiBaseUrl);
     $('apiKey').value = settings.apiKey || '';
     $('textModel').value = settings.textModel || '';
     $('visionModel').value = settings.visionModel || '';
@@ -74,6 +75,79 @@
 
   /* ---------------- 接口 ---------------- */
 
+  let lastOrigin = '';
+  const originOf = input => {
+    try { return new URL(input).origin; } catch { return ''; }
+  };
+  function clearProvider() {
+    for (const id of ['apiKey','textModel','visionModel']) $(id).value = '';
+    $('models').replaceChildren();
+    $('apiKey').type = 'password';
+    $('btnReveal').textContent = '显示';
+  }
+  function changed() {
+    const origin = originOf(value('apiBaseUrl'));
+    if (origin !== lastOrigin) {
+      clearProvider();
+      lastOrigin = origin;
+      setStatus('statusApi','接口域名已变更，请重新填写对应的密钥与模型。','warn');
+    }
+  }
+  $('apiBaseUrl').addEventListener('input', changed);
+  for (const [id, url] of Object.entries({
+    useDeepSeek:'https://api.deepseek.com/v1',
+    useOpenAI:'https://api.openai.com/v1',
+    useCustom:''
+  })) {
+    $(id).addEventListener('click', () => {
+      $('apiBaseUrl').value = url;
+      changed();
+      $(url ? 'apiKey' : 'apiBaseUrl').focus();
+    });
+  }
+  function endpoint() {
+    const url = new URL(value('apiBaseUrl'));
+    if (url.origin !== lastOrigin) {
+      changed();
+      throw new Error('接口已变更，请重新输入对应密钥。');
+    }
+    const local = ['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+    if (url.username || url.password || url.search || url.hash ||
+        !(url.protocol === 'https:' || (local && url.protocol === 'http:'))) {
+      throw new Error('请使用 HTTPS 接口地址或本机 HTTP 地址，不要包含账号、查询参数或密钥。');
+    }
+    return url;
+  }
+  $('loadModels').addEventListener('click', async () => {
+    const key = value('apiKey');
+    const base = value('apiBaseUrl');
+    if (!key) return setStatus('statusApi','请先填写 API Key。','warn');
+    $('loadModels').disabled = true;
+    try {
+      const url = endpoint();
+      if (!await chrome.permissions.request({origins:[url.protocol+'//'+url.hostname+'/*']})) {
+        return setStatus('statusApi','未获得域名授权，没有发送请求。','warn');
+      }
+      if (key !== value('apiKey') || base !== value('apiBaseUrl')) return;
+      setStatus('statusApi','正在获取模型列表…');
+      const response = await fetch(base.replace(/\/+$/, '').replace(/\/chat\/completions$/, '') + '/models', {
+        headers:{ Authorization:'Bearer ' + key }, redirect:'error', signal:AbortSignal.timeout(12000)
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const data = await response.json();
+      if (key !== value('apiKey') || base !== value('apiBaseUrl')) return;
+      const ids = (data.data || []).map(item=>item.id).filter(id=>typeof id === 'string' && id);
+      if (!ids.length) throw new Error('没有返回模型');
+      $('models').replaceChildren(...ids.map(id=>new Option(id,id)));
+      $('textModel').focus();
+      setStatus('statusApi','已获取 ' + ids.length + ' 个模型。请在文本模型框中选择支持对话的模型，再保存。');
+    } catch (e) {
+      setStatus('statusApi','无法获取列表（' + e.message + '）。可直接填写服务商提供的模型 ID。','warn');
+    } finally {
+      $('loadModels').disabled = false;
+    }
+  });
+
   $('btnReveal').addEventListener('click', () => {
     const input = $('apiKey');
     const revealing = input.type === 'password';
@@ -99,9 +173,10 @@
 
     let origin;
     try {
-      origin = new URL(baseUrl).origin;
-    } catch (_) {
-      setStatus('statusApi', '接口地址不是合法的 URL', 'err');
+      const url = endpoint();
+      origin = url.protocol + '//' + url.hostname;
+    } catch (e) {
+      setStatus('statusApi', e.message, 'err');
       return;
     }
 
@@ -109,12 +184,13 @@
     chrome.permissions
       .request({ origins: [`${origin}/*`] })
       .then(async granted => {
-        const ok = await save(
+        if (!granted) return setStatus('statusApi', '未获得域名授权，已保留原有设置。', 'warn');
+        if (baseUrl !== value('apiBaseUrl') || apiKey !== value('apiKey')) return;
+        await save(
           { apiBaseUrl: baseUrl, apiKey, textModel, visionModel, temperature },
           'statusApi',
-          granted ? `已保存，并授权访问 ${origin}` : '已保存，但未授权访问该域名，翻译会失败'
+          '已保存。打开外文网页，点击插件中的整页翻译即可使用。'
         );
-        if (ok && !granted) setStatus('statusApi', '已保存，但未授权访问该域名，请在地址栏左侧的扩展权限里允许', 'warn');
       })
       .catch(err => setStatus('statusApi', `授权失败：${err.message}`, 'err'));
   });

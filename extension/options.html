@@ -63,20 +63,37 @@
     .inline button { flex: none; }
     code { background: #23272c; padding: 1px 5px; border-radius: 3px; color: #c9a26b; font-size: 12px; }
     .hidden { display: none; }
+
+    .hint,.desc,header p {color:#b2bac4}
+    h2 {font-size:16px}
+    .wrap,header .inner {max-width:780px}
+    .presets {display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 16px}
+    .presets button {font-size:13px}
+    .presets button:focus-visible {outline:2px solid #4ec9b0}
+    .field>label {font-size:13px}
+    button.primary {background:#187667}
+    .steps {color:#a2e7d7;margin:6px 0 12px}
+    @media(max-width:520px){.row{display:block}.wrap{padding:0 10px}}
   </style>
 </head>
 <body>
   <header>
     <div class="inner">
       <b>AI Translate</b>
-      <p>插件可独立运行，不依赖桌面端。只有团队统一发放 Key 时才需要开启转发。</p>
+      <p>浏览器可独立使用。已配对桌面端的用户可以在「运行方式」中切换到转发模式。</p>
     </div>
   </header>
 
   <div class="wrap">
     <section>
-      <h2>接口</h2>
-      <div class="desc">任意 OpenAI 兼容接口。免费/自建服务也可以直接填。</div>
+      <h2>连接翻译模型</h2>
+      <div class="steps">选择服务商　→　填写密钥和模型　→　保存并授权</div>
+      <div class="desc">请选择服务商或填写兼容地址。切换服务商会清空表单中的旧密钥，保存前不会更改当前配置。</div>
+      <div class="presets">
+        <button id="useDeepSeek" type="button">DeepSeek</button>
+        <button id="useOpenAI" type="button">OpenAI</button>
+        <button id="useCustom" type="button">自定义接口</button>
+      </div>
 
       <div class="field">
         <label for="apiBaseUrl">接口地址</label>
@@ -89,17 +106,17 @@
           <input type="password" id="apiKey" placeholder="sk-..." spellcheck="false" autocomplete="off">
           <button id="btnReveal" type="button">显示</button>
         </div>
-        <div class="hint">保存在浏览器本地（chrome.storage），不会上传到其它地方。</div>
+        <div class="hint">密钥保存在浏览器本地，请求时会发送给所选服务商。模型调用可能收费。</div>
       </div>
 
       <div class="row">
         <div class="field">
           <label for="textModel">文本模型</label>
-          <input type="text" id="textModel" placeholder="gpt-4o-mini" spellcheck="false">
+          <input type="text" id="textModel" placeholder="填写服务商提供的模型 ID" list="models" spellcheck="false">
         </div>
         <div class="field">
           <label for="visionModel">视觉模型（截图用）</label>
-          <input type="text" id="visionModel" placeholder="gpt-4o-mini" spellcheck="false">
+          <input type="text" id="visionModel" list="models" placeholder="可选，需支持图片输入" spellcheck="false">
         </div>
       </div>
 
@@ -109,6 +126,8 @@
       </div>
 
       <div class="actions">
+        <datalist id="models"></datalist>
+        <button id="loadModels" type="button">获取模型列表</button>
         <button class="primary" id="btnSaveApi">保存并授权域名</button>
       </div>
       <div class="status" id="statusApi"></div>

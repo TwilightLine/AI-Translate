@@ -95,7 +95,7 @@ class Translator {
 
     const src = source || cfg.sourceLanguage;
     const tgt = target || cfg.targetLanguage;
-    const key = this.cacheKey('t', [src, tgt, cfg.textModel, clean]);
+    const key = this.cacheKey('t', [cfg.apiBaseUrl, cfg.temperature, src, tgt, cfg.textModel, clean]);
 
     const cached = this.readCache(key);
     if (cached != null) {
@@ -151,7 +151,7 @@ class Translator {
     }
 
     const tgt = target || cfg.targetLanguage;
-    const key = this.cacheKey('i', [tgt, cfg.visionModel, sha256(image)]);
+    const key = this.cacheKey('i', [cfg.apiBaseUrl, cfg.temperature, tgt, cfg.visionModel, sha256(image)]);
 
     const cached = this.readCache(key);
     if (cached != null) {
@@ -192,7 +192,7 @@ class Translator {
     for (let i = 0; i < list.length; i++) {
       const clean = list[i].trim();
       if (!clean) continue;
-      const key = this.cacheKey('t', [src, tgt, model, clean]);
+      const key = this.cacheKey('t', [cfg.apiBaseUrl, cfg.temperature, src, tgt, model, clean]);
       const hit = this.readCache(key);
       if (hit != null) results[i] = hit;
       else pending.push(i);
@@ -221,13 +221,16 @@ class Translator {
           const value = mapped.get(index);
           if (typeof value === 'string' && value) {
             results[index] = normalizeTranslation(value);
-            this.writeCache(this.cacheKey('t', [src, tgt, model, list[index].trim()]), value);
+            this.writeCache(this.cacheKey('t', [cfg.apiBaseUrl, cfg.temperature, src, tgt, model, list[index].trim()]), value);
           }
         }
         consecutiveFailures = 0;
       } catch (err) {
         consecutiveFailures += 1;
         if (err && err.name === 'AbortError') return;
+        // 服务端错误与限流不应放大成多次独立请求。
+        if (err?.status) throw err;
+        if (err?.code === 'NETWORK') return;
         // 整块失败：降级为单条（仍受并发与短路约束）
         for (const index of chunk) {
           if (signal && signal.aborted) break;
@@ -236,6 +239,7 @@ class Translator {
             results[index] = single.text;
           } catch (inner) {
             if (inner && inner.name === 'AbortError') break;
+            if (inner?.status) throw inner;
             results[index] = list[index];
           }
         }

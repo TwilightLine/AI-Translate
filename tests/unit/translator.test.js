@@ -296,3 +296,27 @@ test('图片翻译带 signal 时同样正常', async () => {
     }
   );
 });
+
+test('限流和鉴权错误不放大为逐条请求', async () => {
+  for (const status of [401, 429]) {
+    let count = 0;
+    await withFetch(async () => {
+      count++;
+      return new Response('{}', { status });
+    }, async () => {
+      await assert.rejects(makeTranslator().translateBatch({ texts: ['one','two','three'] }), { status });
+      assert.equal(count, 1);
+    });
+  }
+});
+
+test('同名模型切换服务地址时隔离缓存', async () => {
+  const translator = makeTranslator();
+  let count = 0;
+  await withFetch(async () => jsonBody({choices:[{message:{content:'reply' + ++count}}]}), async () => {
+    await translator.translate({text:'same'});
+    translator.config = makeConfig({ apiBaseUrl:'https://other.local/v1' });
+    await translator.translate({text:'same'});
+    assert.equal(count, 2);
+  });
+});

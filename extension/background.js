@@ -297,6 +297,7 @@ async function translateImage(dataUrl) {
   });
 
   let output = '';
+  if (!settings.visionModel) throw new Error('请先在插件设置中填写支持图片输入的视觉模型');
   for await (const delta of self.AitApi.streamChat(
     providerOptions(settings, messages, settings.visionModel)
   )) {

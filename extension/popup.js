@@ -50,7 +50,8 @@
     renderSelection();
 
     if (!settings.apiKey && settings.mode !== 'desktop') {
-      setStatus('尚未填写 API Key，请先在设置里配置');
+      $('btnTranslate').textContent = '开始设置翻译服务';
+      setStatus('只需配置一次。选择服务商并填写自己的 API Key。');
     }
   }
 
@@ -88,6 +89,7 @@
   $('renderMode').addEventListener('change', event => save({ renderMode: event.target.value }));
 
   $('btnTranslate').addEventListener('click', async () => {
+    if (!settings.apiKey && settings.mode !== 'desktop') return chrome.runtime.openOptionsPage();
     setStatus('正在翻译…');
     const ok = await ensureContentAndSend({ type: 'ait:page-translate' });
     if (ok) window.close();
