@@ -1,0 +1,14 @@
+# 默认按文本处理，检出时统一 LF
+* text=auto eol=lf
+
+# Windows 脚本保持 CRLF（配合文件头的 UTF-8 BOM，PowerShell 5.1 才能正确解析）
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 二进制文件不要做换行转换
+*.png binary
+*.ico binary
+*.asar binary
+*.exe binary
+*.zip binary

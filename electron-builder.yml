@@ -1,0 +1,50 @@
+appId: com.aiparallel.translate
+productName: AI Translate
+copyright: Copyright © 2026
+
+npmRebuild: false
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - src/**/*
+  - extension/**/*
+  - build/**/*
+  - package.json
+  - LICENSE
+  - THIRD-PARTY-NOTICES.md
+  - node_modules/uiohook-napi/**/*
+  - "!node_modules/uiohook-napi/prebuilds/darwin-*/**"
+  - "!node_modules/uiohook-napi/prebuilds/linux-*/**"
+
+extraResources:
+  - from: extension
+    to: extension
+  - from: THIRD-PARTY-NOTICES.md
+    to: THIRD-PARTY-NOTICES.md
+  # PowerShell 无法读取 asar 内的文件，取词脚本必须解包到真实目录
+  - from: src/main/features/uia-host.ps1
+    to: uia-host.ps1
+
+asar: true
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  # 发布构建必须提供代码签名证书（CSC_LINK / CSC_KEY_PASSWORD 环境变量），
+  # 否则 Windows SmartScreen 会拦截，且无法证明二进制来源。
+  forceCodeSigning: false
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: AI Translate
+  deleteAppDataOnUninstall: false

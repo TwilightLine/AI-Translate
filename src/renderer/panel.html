@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';">
+  <title>截屏翻译</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; height: 100vh; display: flex; flex-direction: column;
+      background: #1b1d21; color: #e6e6e6; font-size: 13px;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    .head {
+      display: flex; align-items: center; gap: 10px;
+      height: 44px; padding: 0 12px 0 16px;
+      background: #202327; border-bottom: 1px solid #2c3136;
+      -webkit-app-region: drag;
+    }
+    .title { font-weight: 600; font-size: 13px; color: #d6dade; margin-right: auto; }
+    .state { font-size: 11px; color: #6b7178; }
+    .state.error { color: #e08c8c; }
+    .body { flex: 1; overflow: auto; padding: 16px 18px; }
+    .result {
+      font-size: 14px; line-height: 1.75; color: #e6e6e6;
+      white-space: pre-wrap; word-break: break-word;
+      -webkit-user-select: text; user-select: text;
+    }
+    .result.error { color: #e08c8c; }
+    .result.placeholder { color: #6b7178; }
+    .caret {
+      display: inline-block; width: 6px; height: 14px; margin-left: 1px;
+      background: #6fbfae; vertical-align: -2px;
+      animation: blink 1s steps(2, start) infinite;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    .foot {
+      display: flex; gap: 8px; align-items: center;
+      padding: 10px 16px; border-top: 1px solid #2c3136; background: #1b1d21;
+    }
+    button {
+      border: 1px solid #3a4046; background: #24282d; color: #d6dade;
+      font: inherit; font-size: 12px; padding: 6px 14px;
+      border-radius: 6px; cursor: pointer;
+    }
+    button:hover { border-color: #4ec9b0; color: #fff; }
+    button.primary { background: #2f9e8a; border-color: #2f9e8a; color: #fff; }
+    button.primary:hover { background: #37b39c; }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <span class="title" id="title">截屏翻译</span>
+    <span class="state" id="state"></span>
+    <button id="btnClose" style="-webkit-app-region: no-drag;">关闭</button>
+  </div>
+  <div class="body">
+    <div class="result placeholder" id="result">等待结果…</div>
+  </div>
+  <div class="foot">
+    <button class="primary" id="btnCopy">复制译文</button>
+    <button id="btnRetry">重新翻译</button>
+    <button id="btnSettings">翻译设置</button>
+  </div>
+  <script src="panel.js"></script>
+</body>
+</html>

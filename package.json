@@ -1,0 +1,23 @@
+{
+  "name": "ai-translate",
+  "version": "2.0.0",
+  "description": "AI 翻译：网页划词、整页翻译、截屏 OCR。浏览器插件可脱离桌面端独立运行。",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "node scripts/start.js",
+    "test": "node tests/run.js",
+    "diagnose": "node scripts/start.js scripts/diagnose.js",
+    "selftest": "node scripts/start.js scripts/selection-test.js",
+    "build": "electron-builder --win",
+    "build:dir": "electron-builder --win --dir"
+  },
+  "author": "AI Translate",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "^25.1.8"
+  },
+  "optionalDependencies": {
+    "uiohook-napi": "^1.5.4"
+  }
+}

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>AI Translate 设置</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0 0 60px;
+      background: #1b1d21; color: #e6e6e6;
+      font: 13px/1.65 "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 0 24px; }
+    header {
+      background: #202327; border-bottom: 1px solid #2c3136;
+      padding: 20px 0; margin-bottom: 24px;
+    }
+    header .inner { max-width: 720px; margin: 0 auto; padding: 0 24px; }
+    header b { font-size: 16px; color: #6fbfae; }
+    header p { margin: 4px 0 0; font-size: 12px; color: #6b7178; }
+    section {
+      background: #202327; border: 1px solid #2c3136; border-radius: 10px;
+      padding: 18px 20px; margin-bottom: 16px;
+    }
+    h2 { font-size: 13px; margin: 0 0 4px; color: #f0f2f4; font-weight: 600; }
+    .desc { font-size: 12px; color: #7d848b; margin-bottom: 14px; line-height: 1.65; }
+    .field { margin-bottom: 14px; }
+    .field:last-child { margin-bottom: 0; }
+    .field > label { display: block; font-size: 12px; color: #b9bfc5; margin-bottom: 5px; }
+    .row { display: flex; gap: 12px; }
+    .row > .field { flex: 1; }
+    input[type=text], input[type=password], input[type=number], select {
+      width: 100%; padding: 8px 10px;
+      background: #23272c; border: 1px solid #3a4046; border-radius: 6px;
+      color: #e6e6e6; font: inherit; font-size: 13px; outline: none;
+    }
+    input:focus, select:focus { border-color: #4ec9b0; }
+    input[type=range] { width: 100%; accent-color: #4ec9b0; }
+    .hint { font-size: 11px; color: #7d848b; margin-top: 5px; line-height: 1.6; }
+    .switch {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; padding: 10px 0; border-bottom: 1px solid #262a2f;
+    }
+    .switch:last-of-type { border-bottom: 0; }
+    .switch .text b { display: block; font-size: 13px; font-weight: 500; color: #d6dade; }
+    .switch .text span { font-size: 11px; color: #7d848b; }
+    input[type=checkbox] { width: 16px; height: 16px; accent-color: #4ec9b0; cursor: pointer; flex: none; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    button {
+      border: 1px solid #3a4046; background: #24282d; color: #d6dade;
+      font: inherit; font-size: 12px; padding: 7px 16px;
+      border-radius: 6px; cursor: pointer;
+    }
+    button:hover { border-color: #4ec9b0; color: #fff; }
+    button.primary { background: #2f9e8a; border-color: #2f9e8a; color: #fff; }
+    button.primary:hover { background: #37b39c; }
+    .status { margin-top: 12px; font-size: 12px; min-height: 18px; color: #9aa0a6; }
+    .status.err { color: #e08c8c; }
+    .status.ok { color: #9fe1cb; }
+    .status.warn { color: #ddc98a; }
+    .inline { display: flex; gap: 8px; }
+    .inline input { flex: 1; }
+    .inline button { flex: none; }
+    code { background: #23272c; padding: 1px 5px; border-radius: 3px; color: #c9a26b; font-size: 12px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="inner">
+      <b>AI Translate</b>
+      <p>插件可独立运行，不依赖桌面端。只有团队统一发放 Key 时才需要开启转发。</p>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <section>
+      <h2>接口</h2>
+      <div class="desc">任意 OpenAI 兼容接口。免费/自建服务也可以直接填。</div>
+
+      <div class="field">
+        <label for="apiBaseUrl">接口地址</label>
+        <input type="text" id="apiBaseUrl" placeholder="https://api.deepseek.com/v1" spellcheck="false">
+      </div>
+
+      <div class="field">
+        <label for="apiKey">API Key</label>
+        <div class="inline">
+          <input type="password" id="apiKey" placeholder="sk-..." spellcheck="false" autocomplete="off">
+          <button id="btnReveal" type="button">显示</button>
+        </div>
+        <div class="hint">保存在浏览器本地（chrome.storage），不会上传到其它地方。</div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="textModel">文本模型</label>
+          <input type="text" id="textModel" placeholder="gpt-4o-mini" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="visionModel">视觉模型（截图用）</label>
+          <input type="text" id="visionModel" placeholder="gpt-4o-mini" spellcheck="false">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="temperature">温度 <span id="temperatureValue" style="color:#6fbfae">0.3</span></label>
+        <input type="range" id="temperature" min="0" max="2" step="0.1">
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="btnSaveApi">保存并授权域名</button>
+      </div>
+      <div class="status" id="statusApi"></div>
+    </section>
+
+    <section>
+      <h2>运行方式</h2>
+      <div class="desc">直连：插件自己请求接口。桌面端：请求交给本机 AI Translate 转发（需配对）。</div>
+
+      <div class="field">
+        <label for="mode">使用</label>
+        <select id="mode">
+          <option value="direct">直连接口（不需要桌面端）</option>
+          <option value="desktop">通过桌面端转发</option>
+        </select>
+      </div>
+
+      <div id="desktopBox" class="hidden">
+        <div class="row">
+          <div class="field">
+            <label for="desktopPort">桌面端端口</label>
+            <input type="number" id="desktopPort" min="1024" max="65535">
+          </div>
+          <div class="field">
+            <label for="pairCode">配对码（6 位）</label>
+            <input type="text" id="pairCode" maxlength="6" placeholder="000000" inputmode="numeric">
+          </div>
+        </div>
+        <div class="actions">
+          <button id="btnPair">配对</button>
+          <button id="btnPing">检测连接</button>
+          <button id="btnUnpair">解除配对</button>
+        </div>
+        <div class="hint">配对码在桌面端「设置 → 浏览器插件」里生成，5 分钟有效、用一次即失效。</div>
+      </div>
+
+      <div class="status" id="statusDesktop"></div>
+    </section>
+
+    <section>
+      <h2>翻译</h2>
+      <div class="row">
+        <div class="field">
+          <label for="sourceLanguage">源语言</label>
+          <select id="sourceLanguage"></select>
+        </div>
+        <div class="field">
+          <label for="targetLanguage">目标语言</label>
+          <select id="targetLanguage"></select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="renderMode">整页翻译显示方式</label>
+        <select id="renderMode">
+          <option value="bilingual">双语对照（译文跟在原文后）</option>
+          <option value="replace">只显示译文（可用「恢复原文」还原）</option>
+        </select>
+        <div class="hint">双语对照不会改动原 DOM，排版风险最小。</div>
+      </div>
+
+      <div class="switch">
+        <div class="text"><b>动态内容自动翻译</b><span>整页翻译后，新加载的内容（评论区、信息流）自动补译</span></div>
+        <input type="checkbox" id="autoTranslate">
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="btnSaveTranslate">保存</button>
+      </div>
+      <div class="status" id="statusTranslate"></div>
+    </section>
+
+    <section>
+      <h2>网页划词</h2>
+      <div class="desc">
+        开启后，在任意网页选中文字会弹出译语气泡。需要授予「读取和更改网页数据」权限，
+        脚本只读取你选中的文字，不上传页面内容。
+      </div>
+
+      <div class="switch">
+        <div class="text"><b>启用划词翻译</b><span>关闭时不在任何页面注入脚本</span></div>
+        <input type="checkbox" id="selectionEnabled">
+      </div>
+
+      <div class="status" id="statusSelection"></div>
+    </section>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

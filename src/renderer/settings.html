@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';">
+  <title>AI Translate 设置</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; height: 100vh; display: flex; flex-direction: column;
+      background: #1b1d21; color: #e6e6e6; font-size: 13px;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    .tabs {
+      display: flex; gap: 2px; padding: 0 16px;
+      background: #202327; border-bottom: 1px solid #2c3136;
+      flex: none;
+    }
+    .tab {
+      padding: 13px 16px; cursor: pointer; color: #9aa0a6;
+      border-bottom: 2px solid transparent; font-size: 13px;
+      user-select: none;
+    }
+    .tab:hover { color: #d6dade; }
+    .tab.active { color: #6fbfae; border-bottom-color: #6fbfae; }
+    .content { flex: 1; overflow: auto; padding: 22px 24px 40px; }
+    .panel { display: none; max-width: 720px; }
+    .panel.active { display: block; }
+    h2 { font-size: 14px; font-weight: 600; margin: 0 0 4px; color: #f0f2f4; }
+    .sub { color: #7d848b; font-size: 12px; line-height: 1.6; margin-bottom: 18px; }
+    .field { margin-bottom: 16px; }
+    .field > label { display: block; margin-bottom: 6px; color: #b9bfc5; font-size: 12px; }
+    .row { display: flex; gap: 12px; }
+    .row > .field { flex: 1; }
+    input[type=text], input[type=password], input[type=number], select {
+      width: 100%; padding: 8px 10px;
+      background: #23272c; border: 1px solid #3a4046; border-radius: 6px;
+      color: #e6e6e6; font: inherit; font-size: 13px; outline: none;
+    }
+    input:focus, select:focus { border-color: #4ec9b0; }
+    input[type=range] { width: 100%; accent-color: #4ec9b0; }
+    .hint { color: #7d848b; font-size: 11px; line-height: 1.6; margin-top: 5px; }
+    .switch {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; padding: 11px 0; border-bottom: 1px solid #262a2f;
+    }
+    .switch:last-of-type { border-bottom: 0; }
+    .switch .text { flex: 1; }
+    .switch .text b { display: block; font-size: 13px; font-weight: 500; color: #d6dade; }
+    .switch .text span { font-size: 11px; color: #7d848b; line-height: 1.5; }
+    input[type=checkbox] { width: 16px; height: 16px; accent-color: #4ec9b0; cursor: pointer; flex: none; }
+    .actions { display: flex; gap: 10px; align-items: center; margin-top: 20px; flex-wrap: wrap; }
+    button {
+      border: 1px solid #3a4046; background: #24282d; color: #d6dade;
+      font: inherit; font-size: 12px; padding: 7px 16px;
+      border-radius: 6px; cursor: pointer;
+    }
+    button:hover { border-color: #4ec9b0; color: #fff; }
+    button.primary { background: #2f9e8a; border-color: #2f9e8a; color: #fff; }
+    button.primary:hover { background: #37b39c; }
+    button:disabled { opacity: .5; cursor: default; }
+    .status { margin-top: 12px; padding: 9px 12px; border-radius: 6px; font-size: 12px; display: none; line-height: 1.6; }
+    .status.show { display: block; }
+    .status.ok { background: #1d3a2a; color: #9fe1cb; }
+    .status.err { background: #3d2427; color: #e8a3a3; }
+    .status.warn { background: #3a3320; color: #ddc98a; }
+    code {
+      background: #23272c; padding: 1px 5px; border-radius: 3px;
+      color: #c9a26b; font-family: Consolas, "Courier New", monospace; font-size: 12px;
+    }
+    .card {
+      background: #202327; border: 1px solid #2c3136; border-radius: 8px;
+      padding: 14px 16px; margin-bottom: 12px; line-height: 1.75; color: #b9bfc5;
+      font-size: 12px;
+    }
+    .kv { display: flex; gap: 8px; font-size: 12px; color: #9aa0a6; margin-bottom: 6px; }
+    .kv b { color: #d6dade; font-weight: 500; }
+    .code-box {
+      display: flex; align-items: center; gap: 10px;
+      background: #23272c; border: 1px solid #3a4046; border-radius: 6px;
+      padding: 9px 12px; font-family: Consolas, monospace; font-size: 12px;
+      color: #9fe1cb; word-break: break-all;
+    }
+    .pair-code {
+      font-size: 22px; letter-spacing: 6px; color: #6fbfae;
+      font-family: Consolas, monospace; padding: 6px 0;
+    }
+    .peer {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 0; border-bottom: 1px solid #262a2f; font-size: 12px;
+    }
+    .peer:last-child { border-bottom: 0; }
+    .peer .name { flex: 1; color: #d6dade; }
+    .peer .meta { color: #6b7178; font-size: 11px; }
+    .peer button { padding: 3px 10px; font-size: 11px; }
+    .empty { color: #6b7178; font-size: 12px; padding: 6px 0; }
+    a.link { color: #6fbfae; cursor: pointer; text-decoration: none; }
+    a.link:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="tabs">
+    <div class="tab" data-tab="api">AI 接口</div>
+    <div class="tab" data-tab="translate">翻译设置</div>
+    <div class="tab" data-tab="extension">浏览器插件</div>
+    <div class="tab" data-tab="privacy">隐私</div>
+    <div class="tab" data-tab="about">关于</div>
+  </div>
+
+  <div class="content">
+    <!-- AI 接口 -->
+    <section class="panel" id="panel-api">
+      <h2>AI 接口</h2>
+      <div class="sub">任意 OpenAI 兼容接口。Key 使用系统凭据加密后保存在本机，不会上传到除你填写的服务商以外的任何地方。</div>
+
+      <div class="field">
+        <label for="apiBaseUrl">接口地址</label>
+        <input type="text" id="apiBaseUrl" placeholder="https://api.openai.com/v1" spellcheck="false">
+        <div class="hint">
+          例如 DeepSeek <code>https://api.deepseek.com/v1</code>、智谱 <code>https://open.bigmodel.cn/api/paas/v4</code>、
+          通义 <code>https://dashscope.aliyuncs.com/compatible-mode/v1</code>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="apiKey">API Key</label>
+        <div style="display:flex; gap:8px;">
+          <input type="password" id="apiKey" placeholder="填入你的 API Key" spellcheck="false" autocomplete="off">
+          <button id="btnReveal" type="button" style="flex:none;">显示</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="textModel">文本模型</label>
+          <input type="text" id="textModel" placeholder="gpt-4o-mini" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="visionModel">视觉模型（截屏用）</label>
+          <input type="text" id="visionModel" placeholder="gpt-4o-mini" spellcheck="false">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="temperature">温度 <span id="temperatureValue" style="color:#6fbfae">0.3</span></label>
+        <input type="range" id="temperature" min="0" max="2" step="0.1">
+        <div class="hint">翻译建议 0.1–0.4，过高会让译文自由发挥。</div>
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="btnSaveApi">保存</button>
+        <button id="btnTest">测试连接</button>
+      </div>
+      <div class="status" id="statusApi"></div>
+    </section>
+
+    <!-- 翻译设置 -->
+    <section class="panel" id="panel-translate">
+      <h2>翻译设置</h2>
+      <div class="sub">划词只在检测到真实选区时触发：不模拟按键、不读写剪贴板，所以不会打断终端里正在运行的程序，也不会覆盖你的剪贴板。</div>
+
+      <div class="row">
+        <div class="field">
+          <label for="sourceLanguage">源语言</label>
+          <select id="sourceLanguage"></select>
+        </div>
+        <div class="field">
+          <label for="targetLanguage">目标语言</label>
+          <select id="targetLanguage"></select>
+        </div>
+      </div>
+
+      <div class="switch">
+        <div class="text"><b>划词翻译</b><span>选中文字后在选区旁出现圆点，悬停或点击展开译文</span></div>
+        <input type="checkbox" id="selectionEnabled">
+      </div>
+      <div class="switch">
+        <div class="text"><b>截屏翻译</b><span>快捷键 Ctrl+Shift+S 框选屏幕区域并识别翻译</span></div>
+        <input type="checkbox" id="screenshotEnabled">
+      </div>
+      <div class="switch">
+        <div class="text"><b>兼容模式取词</b><span>某些应用不向系统暴露选区时，自动发送 Ctrl+C 复制取词；终端类应用会跳过，剪贴板随后恢复</span></div>
+        <input type="checkbox" id="copyFallbackEnabled">
+      </div>
+      <div class="switch">
+        <div class="text"><b>翻译缓存</b><span>相同内容直接复用译文，省额度也更快</span></div>
+        <input type="checkbox" id="cacheEnabled">
+      </div>
+
+      <div class="field" style="margin-top:16px;">
+        <label for="cacheTtlHours">缓存保留时长（小时）</label>
+        <input type="number" id="cacheTtlHours" min="0" max="8760" step="24">
+        <div class="hint">设为 0 表示不设置过期时间。缓存只存在本机，可在托盘菜单一键清除。</div>
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="btnSaveTranslate">保存</button>
+        <button id="btnClearCache">清除缓存</button>
+      </div>
+      <div class="status" id="statusTranslate"></div>
+    </section>
+
+    <!-- 浏览器插件 -->
+    <section class="panel" id="panel-extension">
+      <h2>浏览器插件</h2>
+      <div class="sub">插件默认直连你填写的 AI 接口，<b>不需要桌面端在运行</b>。只有当你希望「Key 不落到每台浏览器上」时，才需要打开下面的本地转发服务。</div>
+
+      <div class="field">
+        <label>插件目录</label>
+        <div class="code-box"><span id="extensionDir">读取中…</span></div>
+        <div class="actions" style="margin-top:10px;">
+          <button id="btnOpenExtensionDir">打开目录</button>
+          <button id="btnCopyExtensionDir">复制路径</button>
+          <button id="btnInstallGuide">安装说明</button>
+        </div>
+      </div>
+
+      <h2 style="margin-top:26px;">本地转发服务（可选）</h2>
+      <div class="sub">启用后，插件可以不再自带 Key，而是把请求交给桌面端转发。鉴权使用一次性配对码，不再依赖扩展来源。</div>
+
+      <div class="switch">
+        <div class="text"><b>启用本地转发服务</b><span>仅监听 127.0.0.1，默认关闭</span></div>
+        <input type="checkbox" id="localServerEnabled">
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <div class="field">
+          <label for="localPort">端口</label>
+          <input type="number" id="localPort" min="1024" max="65535">
+        </div>
+        <div class="field">
+          <label>服务状态</label>
+          <div class="code-box" style="min-height:36px;"><span id="serverState">未启用</span></div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="btnSaveExtension">保存并应用</button>
+        <button id="btnRegenerateCode">生成配对码</button>
+      </div>
+
+      <div class="card" id="pairCard" hidden>
+        <div style="color:#9aa0a6; font-size:12px;">在插件设置页填入这个 6 位配对码，5 分钟内有效，用一次即失效：</div>
+        <div class="pair-code" id="pairCode">------</div>
+        <div class="hint" id="pairExpire"></div>
+      </div>
+
+      <h2 style="margin-top:26px;">已配对客户端</h2>
+      <div id="peerList"><div class="empty">暂无</div></div>
+
+      <div class="status" id="statusExtension"></div>
+    </section>
+
+    <!-- 隐私 -->
+    <section class="panel" id="panel-privacy">
+      <h2>隐私说明</h2>
+      <div class="card">
+        <b style="color:#d6dade;">这个软件会做什么</b><br>
+        划词时读取你当前选中文字的文本与位置，连同截屏图片、网页内容一起发送给你在「AI 接口」里填写的服务商，用于生成译文。
+      </div>
+      <div class="card">
+        <b style="color:#d6dade;">不会做什么</b><br>
+        · 不注册账号、不上传统计数据、不接入任何第三方分析；<br>
+        · 不模拟键盘按键，不读取或改写系统剪贴板（划词通过系统 UI Automation 只读获取）；<br>
+        · 不监听键盘输入；鼠标事件仅用于判断「你刚松开左键」，不会记录点击内容。
+      </div>
+      <div class="card">
+        <b style="color:#d6dade;">本地保存了什么</b><br>
+        · API Key：经系统凭据加密后存入 <code>config.json</code>；<br>
+        · 译文缓存：明文保存在本机，用于省额度，可在托盘或「翻译设置」里清除；<br>
+        · 配对信息：本地转发服务的客户端令牌，加密保存。
+      </div>
+      <div class="card">
+        <b style="color:#d6dade;">注意</b><br>
+        划词会把你选中的文本发往服务商。在密码框、网银、私密聊天等场景，请先关闭划词翻译。截屏翻译同理。
+      </div>
+
+      <div class="switch" style="margin-top:8px;">
+        <div class="text"><b>我已阅读并接受上述说明</b><span>关闭划词或截屏可随时在「翻译设置」里操作</span></div>
+        <input type="checkbox" id="privacyAccepted">
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="btnSavePrivacy">保存</button>
+      </div>
+      <div class="status" id="statusPrivacy"></div>
+    </section>
+
+    <!-- 关于 -->
+    <section class="panel" id="panel-about">
+      <h2>关于</h2>
+      <div class="kv"><span>版本</span><b id="appVersion">-</b></div>
+      <div class="kv"><span>Electron</span><b id="electronVersion">-</b></div>
+      <div class="kv"><span>划词钩子</span><b id="hookState">-</b></div>
+      <div class="kv"><span>取词服务</span><b id="uiaState">-</b></div>
+      <div class="kv"><span>快捷键</span><b id="shortcutState">-</b></div>
+      <div class="kv"><span>日志文件</span><b id="logPath" style="word-break:break-all;">-</b></div>
+
+      <div class="actions" style="margin-top:18px;">
+        <button id="btnTestSelection">测试取词</button>
+        <button id="btnLog">打开日志</button>
+        <button id="btnLicense">开源许可</button>
+      </div>
+      <div class="hint" style="margin-top:10px;">
+        「测试取词」请先在任意应用里选中一段文字，再回到这里点击；它会直接报告系统能否读到选区。
+      </div>
+
+      <div class="status" id="statusAbout"></div>
+    </section>
+  </div>
+
+  <script src="settings.js"></script>
+</body>
+</html>

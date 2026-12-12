@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';">
+  <title>译</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: transparent; overflow: hidden;
+      -webkit-user-select: none; user-select: none;
+    }
+    .dot {
+      width: 26px; height: 26px; margin: 1px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 50%;
+      background: #2f9e8a;
+      border: 1px solid #4ec9b0;
+      color: #eafff9;
+      font: 600 14px/1 "Segoe UI", "Microsoft YaHei", sans-serif;
+      cursor: pointer;
+      transition: transform .12s ease, background .12s ease;
+    }
+    .dot:hover { background: #37b39c; transform: scale(1.08); }
+  </style>
+</head>
+<body>
+  <div class="dot" id="dot" title="悬停或点击查看译文">译</div>
+  <script src="marker.js"></script>
+</body>
+</html>

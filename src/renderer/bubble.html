@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <title>翻译</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; background: transparent; overflow: hidden;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      color: #e6e6e6; font-size: 13px;
+      -webkit-user-select: none; user-select: none;
+    }
+    .bubble {
+      /* 宽度必须写死：窗口内容区在 frameless + 高 DPI 下会有 1-2px 取整误差，
+         一旦沿用窗口宽度，文字换行就会重排，高度忽大忽小，进而触发更多 resize。
+         固定 404 = 420 内容区 - 左右各 8px 外边距，与窗口尺寸彻底解耦。 */
+      width: 404px;
+      margin: 8px;
+      display: flex; flex-direction: column;
+      background: #202327;
+      border: 1px solid #3a4046;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .head {
+      display: flex; align-items: center; gap: 6px;
+      height: 32px; padding: 0 8px 0 12px;
+      border-bottom: 1px solid #2c3136;
+      cursor: grab;
+    }
+    .head:active { cursor: grabbing; }
+    .label { font-size: 11px; letter-spacing: .5px; color: #6fbfae; margin-right: auto; }
+    .btn {
+      border: 0; background: transparent; color: #8b9298;
+      font: inherit; font-size: 12px; line-height: 1;
+      padding: 5px 7px; border-radius: 5px; cursor: pointer;
+    }
+    .btn:hover { background: #2c3136; color: #e6e6e6; }
+    .btn.on { background: rgba(111,191,174,.14); color: #6fbfae; }
+    .original {
+      padding: 8px 14px 0;
+      font-size: 12px; line-height: 1.5; color: #8b9298;
+      max-height: 62px; overflow: auto;
+      -webkit-user-select: text; user-select: text;
+      word-break: break-word;
+    }
+    .original:empty { display: none; }
+    .result {
+      padding: 8px 14px 12px;
+      font-size: 14px; line-height: 1.65;
+      white-space: pre-wrap; word-break: break-word;
+      max-height: 340px; overflow: auto;
+      -webkit-user-select: text; user-select: text;
+    }
+    .result.error { color: #e08c8c; }
+    .result.placeholder { color: #6b7178; }
+    .caret {
+      display: inline-block; width: 6px; height: 14px; margin-left: 1px;
+      background: #6fbfae; vertical-align: -2px;
+      animation: blink 1s steps(2, start) infinite;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    .foot {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 24px; padding: 0 12px;
+      border-top: 1px solid #2c3136;
+      font-size: 11px; color: #6b7178;
+    }
+    .foot .hint { opacity: .8; }
+  </style>
+</head>
+<body>
+  <div class="bubble" id="bubble">
+    <div class="head" id="head">
+      <span class="label">AI 翻译</span>
+      <button class="btn" id="btnPin" title="固定后点击别处不关闭">固定</button>
+      <button class="btn" id="btnRetry" title="重新翻译">重译</button>
+      <button class="btn" id="btnCopy" title="复制译文">复制</button>
+      <button class="btn" id="btnClose" title="关闭">×</button>
+    </div>
+    <div class="original" id="original"></div>
+    <div class="result placeholder" id="result">正在翻译…</div>
+    <div class="foot">
+      <span id="status">流式输出中</span>
+      <span class="hint">拖动标题栏可移动</span>
+    </div>
+  </div>
+  <script src="bubble.js"></script>
+</body>
+</html>
