@@ -9,6 +9,18 @@ AI 翻译工具，由**浏览器插件**和**可选的桌面端**组成。插件
 - **桌面端截屏翻译**：`Ctrl+Shift+S` 框选屏幕区域
 - **自填 OpenAI 兼容接口**：文本模型与视觉模型分开配置
 
+## 下载安装
+
+在 [最新版本](https://github.com/TwilightLine/AI-Translate/releases/latest) 的 **Assets** 里选择一种安装方式。
+
+| 需要的功能 | 下载文件 | 操作 |
+| --- | --- | --- |
+| 仅翻译网页 | `AI-Translate-Extension-*.zip` | 解压，在 Chrome 或 Edge 扩展管理页开启开发者模式，加载包含 manifest.json 的目录。 |
+| Windows x64 桌面端 | `AI-Translate-Setup-*.exe` | 运行安装程序。 |
+| Windows x64 免安装版 | `AI-Translate-Portable-*.zip` | 完整解压后运行 AI Translate.exe。 |
+
+Windows v1.0.0 未做代码签名，系统可能显示“未知发布者”。代码签名由发布者负责，用户无需提供证书。使用前请确认下载来源。首次翻译需要配置模型服务的 API Key。
+
 ## 整页翻译
 
 插件默认每个标签页最多同时发送 3 批请求，可在翻译设置中选择 1–5。首批优先处理当前视口的最多 6 条文本，后续按长度分组，每批最多 20 条。按 Esc 停止，点击恢复原文可撤销显示。遇到限流请先改为 1 或 2 路。
@@ -122,15 +134,6 @@ extension/
 - 插件翻译 `chrome://`、扩展商店、PDF 内置阅读器等受限页面会被浏览器拦截。
 - 打包需要网络下载 Electron 二进制；国内可用 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`。
 
-## 发布前必做
-
-1. 提供代码签名证书（`CSC_LINK` / `CSC_KEY_PASSWORD`），否则 Windows SmartScreen 会拦截。
-2. 复核 `THIRD-PARTY-NOTICES.md`，确认随安装包分发。
-3. 在真机上验证：多屏不同缩放、125%/150% 缩放、终端内划词、长文档整页翻译。
-
-> 本机构建提示：若当前账号没有创建符号链接的权限，electron-builder 下载 winCodeSign 会失败。
-> 可临时用 `-c.win.signAndEditExecutable=false` 跳过（产物无版本资源），正式发布请在有证书的环境下构建。
-
 ## 故障排查
 
 日志在 `%APPDATA%\ai-translate\logs\main.log`，托盘菜单「打开日志」可直接打开。
@@ -169,6 +172,6 @@ npm run selftest    # 端到端取词：会自动开窗选中文字再读取
 
 ## 发布维护
 
-首次发布前请检查许可证、个人信息及密钥，执行 node tests/run.js 并在目标浏览器、Windows 实机验证。不要提交 dist、node_modules 或个人配置。安装浏览器版时，解压插件 ZIP 并加载包含 manifest.json 的目录。
+发布前请复核第三方许可声明是否随包分发，并检查许可证、个人信息及密钥，执行 node tests/run.js 并在目标浏览器、Windows 实机验证。不要提交 dist、node_modules 或个人配置。安装浏览器版时，解压插件 ZIP 并加载包含 manifest.json 的目录。
 
-每次发布同步 package.json、package-lock.json 及 extension/manifest.json 版本，更新 CHANGELOG.md。推送形如 v1.0.0 的对应标签后，Windows 工作流测试并构建，成功后创建 GitHub Release 草稿。核对版本、安装包、免安装包、插件 ZIP 和 SHA256SUMS.txt，补充发行说明后再手动发布。未签名的安装包应在发行说明中注明。手动运行工作流只产生构建文件。
+每次发布同步 package.json、package-lock.json 及 extension/manifest.json 版本，更新 CHANGELOG.md。推送形如 v1.0.0 的对应标签后，Windows 工作流测试并构建，成功后创建 GitHub Release 草稿。核对版本、安装包、免安装包、插件 ZIP 和 SHA256SUMS.txt，补充发行说明后再手动发布。手动运行工作流只产生构建文件。

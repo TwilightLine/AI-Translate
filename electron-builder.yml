@@ -36,8 +36,7 @@ win:
       arch:
         - x64
   icon: build/icon.ico
-  # 发布构建必须提供代码签名证书（CSC_LINK / CSC_KEY_PASSWORD 环境变量），
-  # 否则 Windows SmartScreen 会拦截，且无法证明二进制来源。
+  # 发布者可在构建环境配置代码签名。
   forceCodeSigning: false
 
 nsis:
