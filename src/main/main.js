@@ -387,7 +387,7 @@ if (!gotLock) {
       state.watcher && state.watcher.stop();
       state.uia && state.uia.stop();
       state.server && state.server.stop();
-      state.cache && state.cache.flush();
+      state.cache && state.cache.clear();
       state.tray && state.tray.destroy();
       state.windows && state.windows.destroyAll();
       unregisterShortcuts();

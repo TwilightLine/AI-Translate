@@ -77,10 +77,10 @@ function background(streamChat) {
   const chrome={
     runtime:{onInstalled:event,onMessage:event,onConnect:event,getURL:x=>'chrome-extension://sample/'+x},
     contextMenus:{onClicked:event},
-    storage:{onChanged:event,local:{get:async()=>({apiKey:'test'})}}
+    storage:{onChanged:event,local:{get:async()=>({}),setAccessLevel:async()=>{}}}
   };
   return vm.runInNewContext(read('background.js')+'\nMESSAGE_HANDLERS',{
-    chrome,importScripts(){},self:{AitApi:{streamChat,buildBatchMessages:x=>x.items,
+    vault:{get:async()=>"test"},chrome,importScripts(){},self:{AitApi:{streamChat,buildBatchMessages:x=>x.items,
       normalizeTranslation:x=>x,stripCodeFences:x=>x}},fetch:async()=>({json:async()=>({})}),
     AbortController,setTimeout,clearTimeout
   });

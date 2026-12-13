@@ -12,15 +12,10 @@ const path = require('path');
 
 const MAX_BYTES = 512 * 1024;
 
-function formatArg(value) {
-  if (value instanceof Error) return value.stack || value.message;
-  if (typeof value === 'string') return value;
-  if (value === undefined) return 'undefined';
-  try {
-    return JSON.stringify(value);
-  } catch (_) {
-    return String(value);
-  }
+// 仅记录白名单模块，不记录错误正文、URL、请求参数或用户文本。
+function eventName(first) {
+  const match = typeof first === 'string' && /^\[(main|config|ipc|cache|server|translator|selection|screenshot|watcher|tray)\]/.exec(first);
+  return match ? match[0] : '[app]';
 }
 
 class Logger {
@@ -47,7 +42,7 @@ class Logger {
 
   write(level, args) {
     if (!this.available) return;
-    const line = `${new Date().toISOString()} [${level}] ${args.map(formatArg).join(' ')}\n`;
+    const line = `${new Date().toISOString()} [${level}] ${eventName(args[0])}\n`;
     try {
       this.rotateIfNeeded();
       fs.appendFileSync(this.filePath, line, 'utf8');
@@ -57,13 +52,13 @@ class Logger {
   }
 }
 
-/** 把 console 的四个方法旁路到文件，保留原本的控制台输出 */
+/** 把 console 的四个方法旁路到文件，控制台采用同一隐私规则 */
 function installConsoleBridge(logger) {
   for (const level of ['log', 'info', 'warn', 'error', 'debug']) {
     const original = console[level] ? console[level].bind(console) : console.log.bind(console);
     console[level] = (...args) => {
       try {
-        original(...args);
+        original(eventName(args[0]));
       } catch (_) {
         /* 忽略 */
       }

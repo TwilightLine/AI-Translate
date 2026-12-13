@@ -191,7 +191,7 @@
       <div class="field" style="margin-top:16px;">
         <label for="cacheTtlHours">缓存保留时长（小时）</label>
         <input type="number" id="cacheTtlHours" min="0" max="8760" step="24">
-        <div class="hint">设为 0 表示不设置过期时间。缓存只存在本机，可在托盘菜单一键清除。</div>
+        <div class="hint">设为 0 表示不设置过期时间。缓存仅在内存中保留，退出即清空，可在托盘菜单一键清除。</div>
       </div>
 
       <div class="actions">
@@ -268,7 +268,7 @@
       <div class="card">
         <b style="color:#d6dade;">本地保存了什么</b><br>
         · API Key：经系统凭据加密后存入 <code>config.json</code>；<br>
-        · 译文缓存：明文保存在本机，用于省额度，可在托盘或「翻译设置」里清除；<br>
+        · 译文缓存：仅在内存中保留，退出即清空，用于省额度，可在托盘或「翻译设置」里清除；<br>
         · 配对信息：本地转发服务的客户端令牌，加密保存。
       </div>
       <div class="card">

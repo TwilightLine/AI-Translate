@@ -17,3 +17,4 @@ require('./unit/normalize.test.js');
 require('./unit/bubble-position.test.js');
 require('./integration/server.test.js');
 require('./unit/page.test.js');
+require('./unit/privacy.test.js');

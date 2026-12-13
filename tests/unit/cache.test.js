@@ -41,40 +41,16 @@ test('过期条目不再命中', async () => {
   assert.equal(cache.get('x'), null);
 });
 
-test('落盘后新实例能加载（含过期过滤）', async () => {
+test('清理旧文件且译文不落盘', () => {
   const filePath = tempFile();
-  const cache = new TranslationCache({ filePath, debounceMs: 5 });
-  cache.set('persist', 'ok');
-  cache.flush();
-
-  const reloaded = new TranslationCache({ filePath });
-  assert.equal(reloaded.get('persist'), 'ok');
-
-  const expired = new TranslationCache({ filePath, ttlMs: 10 });
-  await new Promise(resolve => setTimeout(resolve, 30));
-  assert.equal(expired.get('persist'), null);
-});
-
-test('clear 会同时清空内存与磁盘', () => {
-  const filePath = tempFile();
-  const cache = new TranslationCache({ filePath, debounceMs: 5 });
-  cache.set('a', '1');
-  cache.flush();
-  assert.ok(fs.existsSync(filePath));
-
+  fs.writeFileSync(filePath, 'old');
+  fs.writeFileSync(filePath + '.tmp', 'old');
+  const cache = new TranslationCache({filePath});
+  cache.set('key','private');
+  assert.equal(fs.existsSync(filePath),false);
+  assert.equal(fs.existsSync(filePath + '.tmp'),false);
   cache.clear();
-  assert.equal(cache.size, 0);
-  assert.equal(fs.existsSync(filePath), false);
-});
-
-test('文件损坏时静默降级为空缓存', () => {
-  const filePath = tempFile();
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, '{ this is not json', 'utf8');
-
-  const cache = new TranslationCache({ filePath });
-  assert.equal(cache.size, 0);
-  assert.equal(cache.get('anything'), null);
+  assert.equal(cache.size,0);
 });
 
 test('空值不写入', () => {

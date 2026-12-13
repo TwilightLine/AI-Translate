@@ -70,7 +70,7 @@ test('配置文件损坏时备份并恢复默认，而不是静默丢数据', ()
   assert.equal(backups.length, 1, '损坏的原文件必须留档');
 });
 
-test('API Key 在无系统凭据时降级为明文但仍可读', () => {
+test('API Key 在无系统凭据时仅驻留内存但仍可读', () => {
   const { store } = newStore();
   assert.equal(store.set({ apiKey: 'sk-test-123' }).ok, true);
   assert.equal(store.get('apiKey'), 'sk-test-123');
@@ -163,9 +163,10 @@ test('早期平铺配置会被迁移：API Key 与开关都不丢', async () => 
   assert.equal(store.get('temperature'), 0.4);
   assert.ok(store.warnings.some(w => w.includes('迁移')), '应提示发生过迁移');
 
-  assert.ok(fs.existsSync(path.join(dir, 'config.json.v1-backup')), '旧文件必须备份');
+  assert.ok(!fs.existsSync(path.join(dir, 'config.json.v1-backup')));
 
   const saved = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
+  assert.ok(!JSON.stringify(saved).includes('sk-legacy-key'));
   assert.ok(saved.settings, '写回的新文件应使用当前配置结构');
   assert.equal(saved.settings.apiBaseUrl, 'https://legacy.example/v1');
 });

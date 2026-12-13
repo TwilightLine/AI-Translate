@@ -44,6 +44,11 @@ function registerIpc(ctx) {
 
     const result = config.set(patch || {});
     if (!result.ok) return result;
+    await config.secretQueue;
+    if (config.sessionOnly && patch?.apiKey) {
+      result.ok = false;
+      result.errors = ['系统加密失败，密钥仅本次运行有效，未保存到磁盘。'];
+    }
 
     if (before.serverEnabled !== config.get('localServerEnabled') || before.port !== config.get('localPort')) {
       await server.restart();

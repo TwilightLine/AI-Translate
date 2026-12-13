@@ -39,6 +39,7 @@
     $('apiBaseUrl').value = settings.apiBaseUrl || '';
     lastOrigin = originOf(settings.apiBaseUrl);
     $('apiKey').value = settings.apiKey || '';
+    if (settings.keyError) $('apiKey').placeholder = '无法解密，请重新输入密钥';
     $('textModel').value = settings.textModel || '';
     $('visionModel').value = settings.visionModel || '';
     $('temperature').value = String(settings.temperature ?? 0.3);

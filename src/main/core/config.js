@@ -6,7 +6,7 @@
  * 设计约束（对应审查中"配置损坏静默丢失""端口无校验""假设置"等问题）：
  * 1. 每个字段都必须经过 schema 校验，非法值被拒绝而不是静默接受；
  * 2. 文件损坏时先备份成 .corrupt-<时间戳>.json，再用默认值启动，并把警告抛给 UI；
- * 3. 敏感字段（apiKey、配对令牌）走 Electron safeStorage（DPAPI）加密，不可用时降级明文并标记；
+ * 3. 敏感字段（apiKey、配对令牌）走 Electron safeStorage（DPAPI）加密，不可用时仅保留在内存；
  * 4. 写盘使用「临时文件 + rename」保证原子性，避免半截文件。
  */
 
@@ -147,21 +147,20 @@ class ConfigStore {
     if (this.data.secrets && this.data.secrets.apiKey) {
       const sealed = this.data.secrets.apiKey;
       this.apiKey = await this.openSecret(sealed);
-      // 迁移过来的明文存量，在系统凭据可用时升级为加密存储
-      if (this.apiKey && sealed && sealed.plain && this.storage) {
-        const upgraded = await this.sealSecret(this.apiKey);
-        if (upgraded && upgraded.enc) {
-          this.data.secrets.apiKey = upgraded;
-          this.save();
-        }
+      if (sealed.plain) {
+        this.data.secrets.apiKey = await this.sealSecret(this.apiKey);
+        this.migrate = true;
       }
     }
-
     for (const peer of this.data.peers) {
       const token = await this.openSecret(peer.token);
       if (token) this.peerTokens.set(peer.clientId, token);
+      if (peer.token.plain) {
+        peer.token = await this.sealSecret(token);
+        this.migrate = true;
+      }
     }
-
+    if (this.migrate) this.save();
     return this;
   }
 
@@ -205,15 +204,20 @@ class ConfigStore {
         );
 
         if (isLegacy) {
-          this.backupLegacyFile();
-          this.warnings.push('检测到早期配置，已自动迁移到当前格式（旧文件备份为 config.json.v1-backup）');
+
+          this.warnings.push('检测到早期配置，已自动迁移到当前格式');
         }
 
         const source = isLegacy ? { settings: parsed, peers: [], secrets: {} } : parsed;
-        const settings = { ...defaultSettings(), ...(source.settings || {}) };
+        const settings = defaultSettings();
+        for (const k of SETTING_KEYS) {
+          if (k !== 'apiKey' && Object.hasOwn(source.settings || {}, k)) settings[k] = source.settings[k];
+        }
+        delete settings.apiKey;
 
         // 逐项校验，非法项回落到默认值并记录，不让整份配置作废
         for (const key of SETTING_KEYS) {
+          if (key === "apiKey") continue;
           const checked = validateValue(key, settings[key], this.languageContext());
           if (!checked.ok) {
             this.warnings.push(`配置项 ${key} 非法（${checked.error}），已重置为默认值`);
@@ -231,12 +235,10 @@ class ConfigStore {
           secrets: source.secrets && typeof source.secrets === 'object' ? { ...source.secrets } : {}
         };
 
-        if (isLegacy) {
-          if (parsed.apiKey && !this.data.secrets.apiKey) {
-            this.data.secrets.apiKey = { plain: String(parsed.apiKey) };
-          }
-          this.save();
+        if (!this.data.secrets.apiKey && source.settings?.apiKey) {
+          this.data.secrets.apiKey = { plain: String(source.settings.apiKey) };
         }
+        this.migrate = isLegacy || Boolean(source.settings?.apiKey || source.settings?.localToken);
       } catch (err) {
         this.backupCorruptFile();
         this.warnings.push(`配置文件损坏（${err.message}），已备份并恢复默认设置`);
@@ -248,15 +250,6 @@ class ConfigStore {
 
     // 首次启动就把默认配置落盘，方便用户查看/备份，也让"配置文件在哪"这件事可被解释
     if (raw == null) this.save();
-  }
-
-  backupLegacyFile() {
-    try {
-      const target = `${this.filePath}.v1-backup`;
-      if (!fs.existsSync(target)) fs.copyFileSync(this.filePath, target);
-    } catch (err) {
-      this.warnings.push(`备份旧配置失败：${err.message}`);
-    }
   }
 
   backupCorruptFile() {
@@ -273,7 +266,11 @@ class ConfigStore {
     try {
       fs.mkdirSync(this.dir, { recursive: true });
       const tmp = `${this.filePath}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2), 'utf8');
+      fs.writeFileSync(tmp, JSON.stringify({
+        settings: Object.fromEntries(SETTING_KEYS.filter(k => k !== 'apiKey').map(k => [k,this.data.settings[k]])),
+        secrets: this.data.secrets?.apiKey?.enc ? {apiKey: {enc: this.data.secrets.apiKey.enc}} : {},
+        peers: this.data.peers.filter(p => p.token?.enc).map(p => ({...p,token:{enc:p.token.enc}}))
+      }, null, 2), 'utf8');
       fs.renameSync(tmp, this.filePath);
     } catch (err) {
       this.warnings.push(`保存配置失败：${err.message}`);
@@ -292,10 +289,11 @@ class ConfigStore {
           : storage.encryptString(plain);
         return { enc: buffer.toString('base64') };
       } catch (_) {
-        /* 落到明文 */
+        /* 不写入明文 */
       }
     }
-    return { plain };
+    this.warnings.push('系统加密不可用，密钥仅在本次运行中有效。');
+    return null;
   }
 
   async openSecret(sealed) {
@@ -325,6 +323,8 @@ class ConfigStore {
     this.secretQueue = this.secretQueue
       .then(async () => {
         const sealed = await this.sealSecret(apiKeyValue);
+        this.sessionOnly = Boolean(apiKeyValue && !sealed);
+        this.data.secrets ||= {};
         if (sealed) this.data.secrets.apiKey = sealed;
         else delete this.data.secrets.apiKey;
         this.save();
@@ -421,7 +421,7 @@ class ConfigStore {
 
   async upsertPeer({ clientId, name, token }) {
     const sealed = await this.sealSecret(token);
-    if (!sealed) return false;
+    if (!token) return false;
     const now = Date.now();
     const existing = this.findPeer(clientId);
     if (existing) {

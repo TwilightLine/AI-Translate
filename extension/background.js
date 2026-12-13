@@ -10,7 +10,11 @@
  * 4. 按需注入内容脚本——默认不侵入任何页面，用户开启划词后才注册。
  */
 
-importScripts('api.js');
+importScripts('api.js','vault.js');
+chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'}).catch(() => {});
+for (const field of ['apiKey','desktopToken']) {
+  vault.get(field).catch(() => console.warn('[ait] 请在设置中重新保存密钥或配对'));
+}
 
 const DEFAULTS = {
   mode: 'direct',            // direct | desktop
@@ -34,11 +38,14 @@ const BATCH_CHUNK_SIZE = 20;
 /* ---------------- 设置 ---------------- */
 
 async function getSettings() {
-  const stored = await chrome.storage.local.get(null);
+  const stored = await chrome.storage.local.get(Object.keys(DEFAULTS).filter(k => k !== 'apiKey'));
+  try { stored.apiKey = await vault.get('apiKey'); }
+  catch { stored.apiKey = ''; stored.keyError = true; }
   const settings = { ...DEFAULTS };
   for (const key of Object.keys(DEFAULTS)) {
     if (stored[key] !== undefined && stored[key] !== null) settings[key] = stored[key];
   }
+  if (stored.keyError) settings.keyError = true;
   return settings;
 }
 
@@ -46,6 +53,10 @@ async function setSettings(patch) {
   const clean = {};
   for (const [key, value] of Object.entries(patch || {})) {
     if (Object.prototype.hasOwnProperty.call(DEFAULTS, key)) clean[key] = value;
+  }
+  if (Object.hasOwn(clean,'apiKey')) {
+    await vault.set('apiKey',clean.apiKey);
+    delete clean.apiKey;
   }
   if (Object.keys(clean).length) await chrome.storage.local.set(clean);
   return getSettings();
@@ -80,7 +91,7 @@ function loadShared() {
 
 async function desktopRequest(path, payload, signal) {
   const settings = await getSettings();
-  const { desktopToken } = await chrome.storage.local.get('desktopToken');
+  const desktopToken = await vault.get('desktopToken');
   if (!desktopToken || !settings.desktopClientId) {
     throw new Error('尚未与桌面端配对，请在扩展设置页填入配对码');
   }
@@ -140,8 +151,8 @@ async function pairDesktop({ port, code, clientName }) {
   }
 
   const data = await response.json();
+  await vault.set('desktopToken',data.token);
   await chrome.storage.local.set({
-    desktopToken: data.token,
     desktopPort: normalizedPort,
     desktopClientId: clientId,
     mode: 'desktop'
@@ -422,7 +433,7 @@ async function applySelectionRegistration(enabled) {
 const MESSAGE_HANDLERS = {
   'ait:settings:get': async (_, sender) => {
     const settings = await getSettings();
-    if (sender.tab && !sender.url?.startsWith(chrome.runtime.getURL(''))) delete settings.apiKey;
+    if (!sender.url?.startsWith(chrome.runtime.getURL(''))) delete settings.apiKey;
     return { ok: true, settings };
   },
 
@@ -471,7 +482,7 @@ const MESSAGE_HANDLERS = {
   'ait:desktop:ping': async message => ({ ok: true, ...(await pingDesktop(message.port)) }),
 
   'ait:desktop:unpair': async () => {
-    await chrome.storage.local.remove(['desktopToken']);
+    await vault.set('desktopToken','');
     await setSettings({ mode: 'direct' });
     return { ok: true, settings: await getSettings() };
   },
@@ -498,6 +509,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const handler = MESSAGE_HANDLERS[message && message.type];
   if (!handler) return false;
 
+  if (!sender.url?.startsWith(chrome.runtime.getURL('')) &&
+      ['ait:settings:set','ait:desktop:pair','ait:desktop:unpair'].includes(message.type)) return false;
   handler(message, sender)
     .then(sendResponse)
     .catch(err => sendResponse({ ok: false, error: (err && err.message) || '未知错误' }));
